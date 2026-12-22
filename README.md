@@ -374,62 +374,7 @@ Studied version control and automated deployment of Databricks projects.
  
 💡 **Key Engineering Insight:** Keep one codebase and change only configuration between environments.
  
----
- 
-# Selected Implementation Patterns 💻
- 
-**1. Incremental ingestion with Auto Loader**
- 
-```python
-base = "/Volumes/main/bronze/landing"
- 
-(spark.readStream
-    .format("cloudFiles")
-    .option("cloudFiles.format", "csv")
-    .option("cloudFiles.schemaLocation", f"{base}/_schema/orders")
-    .option("header", "true")
-    .load(f"{base}/orders")
-    .writeStream
-    .option("checkpointLocation", f"{base}/_checkpoint/orders")
-    .trigger(availableNow=True)
-    .toTable("main.bronze.orders"))
-```
- 
-**2. Data quality and SCD Type 2 in LDP**
- 
-```python
-from pyspark import pipelines as dp
-from pyspark.sql import functions as F
- 
-@dp.temporary_view
-@dp.expect_or_drop("valid_customer", "customer_id IS NOT NULL")
-def customers_clean():
-    return spark.readStream.table("main.bronze.customers")
- 
-dp.create_streaming_table("dim_customers")
- 
-dp.create_auto_cdc_flow(
-    target="dim_customers",
-    source="customers_clean",
-    keys=["customer_id"],
-    sequence_by=F.col("updated_at"),
-    stored_as_scd_type=2,
-)
-```
- 
-**3. Column masking in Unity Catalog**
- 
-```sql
-CREATE OR REPLACE FUNCTION main.silver.mask_email(email STRING)
-RETURN CASE
-  WHEN is_account_group_member('pii_readers') THEN email
-  ELSE '***'
-END;
- 
-ALTER TABLE main.silver.customers
-  ALTER COLUMN email SET MASK main.silver.mask_email;
-```
- 
+
 ---
  
 # Engineering & Architecture Understanding 🏛️
